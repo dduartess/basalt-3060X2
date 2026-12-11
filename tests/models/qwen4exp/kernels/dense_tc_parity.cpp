@@ -673,7 +673,9 @@ int main(int argc, char** argv) {
     int dev = 0, major = 0;
     cudaGetDevice(&dev);
     cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev);
-    if (major < 9) {
+    bool wants_pair = false;
+    for (int i = 1; i < argc; ++i) if (std::string(argv[i]) == "--pair-only") wants_pair = true;
+    if (major < 9 && !wants_pair) {
         std::printf("dense_tc needs thread-block clusters; skipped\n");
         return 77;
     }
