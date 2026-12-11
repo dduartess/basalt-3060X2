@@ -34,15 +34,28 @@ if (-not $ninja) {
     if (-not (Test-Path $ninja)) { throw "ninja not found on PATH or in Build Tools." }
 }
 
+$cuda = $env:CUDAToolkit_ROOT
+if (-not $cuda) { $cuda = $env:CUDA_PATH }
+if (-not $cuda) {
+    $cuda = Get-ChildItem "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA" -Directory -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path (Join-Path $_.FullName "bin\nvcc.exe") } |
+        Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty FullName
+}
+if (-not $cuda) { throw "CUDA toolkit not found; set CUDAToolkit_ROOT or CUDA_PATH." }
+
 Write-Host "vcvars : $vcvars"
 Write-Host "cmake  : $cmake"
 Write-Host "ninja  : $ninja"
+Write-Host "cuda   : $cuda"
 Write-Host "arch   : sm_86, models: $Models"
 
 $cmd = @"
 call "$vcvars"
 if errorlevel 1 exit /b 1
-"$cmake" -S . -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=$Models -DCMAKE_MAKE_PROGRAM="$ninja"
+set "CUDA_PATH=$cuda"
+set "CUDAToolkit_ROOT=$cuda"
+set "PATH=%CUDA_PATH%\bin;%PATH%"
+"$cmake" -S . -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86 -DBASALT_MODELS=$Models -DCMAKE_MAKE_PROGRAM="$ninja" -DCUDAToolkit_ROOT="$cuda"
 if errorlevel 1 exit /b 1
 "$cmake" --build $BuildDir -j $Jobs
 "@
